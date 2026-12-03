@@ -18,13 +18,15 @@ BRACKETS = [
     (D(8_000_000), D("0.35")),
 ]
 
-# Mandatory employee contributions (annualised from monthly rules).
-SSS_RATE = D("0.045")
-SSS_FLOOR, SSS_CEIL = D(48_000), D(360_000)  # MSC 4,000–30,000 / month
+# Mandatory employee contributions (2025 monthly schedules, annualized × 12).
+SSS_RATE = D("0.05")
+SSS_MONTHLY_FLOOR, SSS_MONTHLY_CEIL = D(5_000), D(35_000)  # MSC ₱5,000–₱35,000 / month
 PHILHEALTH_RATE = D("0.025")  # employee half of 5% premium
-PH_FLOOR, PH_CEIL = D(120_000), D(1_200_000)  # 10,000–100,000 / month
+PH_MONTHLY_FLOOR, PH_MONTHLY_CEIL = D(10_000), D(100_000)  # ₱10,000–₱100,000 / month
+PAGIBIG_LOW_RATE = D("0.01")
 PAGIBIG_RATE = D("0.02")
-PAGIBIG_CEIL = D(60_000)  # 2% of max fund salary 5,000/month -> 100/month
+PAGIBIG_LOW_THRESHOLD = D(1_500)
+PAGIBIG_MONTHLY_CEIL = D(10_000)  # 2% of max fund salary ₱10,000/month -> ₱200/month
 
 
 class PhilippinesRule(TaxRule):
@@ -32,21 +34,40 @@ class PhilippinesRule(TaxRule):
     modelled_as = "Philippines (national)"
 
     def compute_annual(self, gross_annual: Decimal, year: int) -> Breakdown:
-        sss = capped_contribution(
-            gross_annual, SSS_RATE, annual_floor=SSS_FLOOR, annual_ceiling=SSS_CEIL
+        gross_monthly = gross_annual / D(12)
+
+        sss_monthly = capped_contribution(
+            gross_monthly,
+            SSS_RATE,
+            annual_floor=SSS_MONTHLY_FLOOR,
+            annual_ceiling=SSS_MONTHLY_CEIL,
         )
-        philhealth = capped_contribution(
-            gross_annual, PHILHEALTH_RATE, annual_floor=PH_FLOOR, annual_ceiling=PH_CEIL
+        sss = money(sss_monthly * D(12))
+
+        philhealth_monthly = capped_contribution(
+            gross_monthly,
+            PHILHEALTH_RATE,
+            annual_floor=PH_MONTHLY_FLOOR,
+            annual_ceiling=PH_MONTHLY_CEIL,
         )
-        pagibig = capped_contribution(gross_annual, PAGIBIG_RATE, annual_ceiling=PAGIBIG_CEIL)
+        philhealth = money(philhealth_monthly * D(12))
+
+        pagibig_rate = PAGIBIG_LOW_RATE if gross_monthly <= PAGIBIG_LOW_THRESHOLD else PAGIBIG_RATE
+        pagibig_monthly = capped_contribution(
+            gross_monthly,
+            pagibig_rate,
+            annual_ceiling=PAGIBIG_MONTHLY_CEIL,
+        )
+        pagibig = money(pagibig_monthly * D(12))
+
         social = sss + philhealth + pagibig
 
         # Contributions are deductible before income tax.
         taxable = max(gross_annual - social, Decimal("0"))
-        income_tax = progressive_tax(taxable, BRACKETS)
+        income_tax = money(progressive_tax(taxable, BRACKETS))
 
         total_deductions = social + income_tax
-        net = gross_annual - total_deductions
+        net = money(gross_annual) - total_deductions
 
         items = [
             LineItem("gross", "Gross salary", gross_annual, "gross"),

@@ -42,6 +42,16 @@ export function shortDate(iso: string): string {
   return new Date(y, m - 1, d).toLocaleDateString("en", { month: "short", day: "numeric" });
 }
 
+/** Parse an ISO timestamp/date locally and format e.g. "Dec 3, 2026". */
+export function shortDateWithYear(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 /**
  * Format a local Date as "YYYY-MM-DD" without going through UTC. `toISOString`
  * renders in UTC, which silently shifts date-only boundaries by a day for
@@ -93,8 +103,8 @@ export const ACCOUNT_TYPE_LABEL: Record<string, string> = {
 export const ACCOUNT_TYPE_ORDER = ["asset", "liability", "equity", "income", "expense"] as const;
 
 export const PAY_PERIOD_LABEL: Record<string, string> = {
-  monthly: "Monthly", fortnightly: "Fortnightly", annual: "Annual",
+  weekly: "Weekly", fortnightly: "Fortnightly", monthly: "Monthly", annual: "Annual",
 };
 export const PER_PERIOD_LABEL: Record<string, string> = {
-  monthly: "Per month", fortnightly: "Per fortnight", annual: "Per year",
+  weekly: "Per week", fortnightly: "Per fortnight", monthly: "Per month", annual: "Per year",
 };

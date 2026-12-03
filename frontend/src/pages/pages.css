@@ -96,7 +96,69 @@
 .account-overview { margin-bottom: 20px; }
 .pagination { display: flex; justify-content: center; align-items: center; gap: 16px; padding: 16px; border-top: 1px solid var(--rule); }
 .profile-row { cursor: pointer; }
-.ledger .profile-row--active { background: var(--row-tint); box-shadow: inset 3px 0 var(--accent); }
+.ledger.ledger--selectable tbody tr:nth-child(even) { background: transparent; }
+.ledger.ledger--selectable tbody tr.profile-row:hover { background: var(--row-tint); }
+.ledger.ledger--selectable tbody tr.profile-row--active,
+.ledger .profile-row--active {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
+}
+
+/* ---- Page head split & modal dialogs ---- */
+.page-head--split {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.card__head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(10, 16, 26, 0.52);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+}
+.modal-dialog {
+  width: 100%;
+  box-shadow: var(--shadow-lg);
+  border-color: var(--rule-strong);
+}
+.modal-dialog .card__head {
+  align-items: center;
+}
+.modal-dialog__title {
+  display: inline-flex;
+  align-items: center;
+}
+.modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+.field__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 
 @media (min-width: 900px) and (max-width: 1199px) {
   .dashboard-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }

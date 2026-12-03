@@ -12,6 +12,7 @@ import {
   useUpsertBudget,
 } from "@/api/queries";
 import { LineChart } from "@/components/LineChart";
+import { Modal } from "@/components/Modal";
 import { Money } from "@/components/Money";
 import { useChartPalette } from "@/lib/chartColors";
 import { money, moneyShort, percent, shortDate } from "@/lib/format";
@@ -24,16 +25,17 @@ function UtilizationBar({ row }: { row: BudgetStatus }) {
   const over = row.over_budget;
   return (
     <div className="util">
-      <div className="util__track">
+      <div
+        className="util__track"
+        title={percent(row.utilization, 1)}
+        aria-label={`${percent(row.utilization, 1)} used`}
+      >
         <div
           className={`util__fill ${over ? "util__fill--over" : ""}`}
           style={{ width: `${Math.min(pct, 1) * 100}%` }}
         />
         {over && <div className="util__over" style={{ width: `${Math.min(pct - 1, 0.5) * 100}%` }} />}
       </div>
-      <span className={`util__pct fig ${over ? "fig--debit" : ""}`}>
-        {percent(row.utilization, 0)}
-      </span>
     </div>
   );
 }
@@ -108,8 +110,10 @@ export function Budgets() {
   const palette = useChartPalette();
 
   const now = new Date();
+  const [addOpen, setAddOpen] = useState(false);
   const [accountId, setAccountId] = useState<number | "">("");
   const [limit, setLimit] = useState("");
+  const [description, setDescription] = useState("");
 
   const accountName = useMemo(() => {
     const map = new Map<number, string>();
@@ -169,7 +173,16 @@ export function Budgets() {
         <section className="card">
           <div className="card__head">
             <h3>How each budget is tracking</h3>
-            <span className="pill">{timeRangeLabel(timeRange)}</span>
+            <div className="card__head-actions">
+              <span className="pill">{timeRangeLabel(timeRange)}</span>
+              <button
+                type="button"
+                className="btn btn--primary btn--sm"
+                onClick={() => setAddOpen(true)}
+              >
+                + Add a budget
+              </button>
+            </div>
           </div>
           <div className="card__body">
             {isLoading && <div className="empty">Adding up…</div>}
@@ -183,6 +196,7 @@ export function Budgets() {
                     <th>Account</th>
                     <th className="num">Limit</th>
                     <th className="num">Spent</th>
+                    <th className="num">% Spent</th>
                     <th className="num">Left</th>
                     <th className="col-util">Used</th>
                   </tr>
@@ -191,11 +205,19 @@ export function Budgets() {
                   {rows.map((r) => (
                     <tr key={r.account_id}>
                       <td>
-                        <span className="fig col-code">{r.account_code}</span> {r.account_name}
+                        <div>
+                          <span className="fig col-code">{r.account_code}</span> {r.account_name}
+                        </div>
+                        {r.description && <div className="entry-sub muted">{r.description}</div>}
                       </td>
                       <td className="num muted fig">{money(r.limit_amount)}</td>
                       <td className="num">
                         <Money value={r.spent} sign="debit" />
+                      </td>
+                      <td className="num">
+                        <span className={`fig ${r.over_budget ? "fig--debit" : ""}`}>
+                          {percent(r.utilization, 1)}
+                        </span>
                       </td>
                       <td className="num">
                         <Money
@@ -219,59 +241,21 @@ export function Budgets() {
 
           <section className="card">
             <div className="card__head">
-              <h3>Add a budget</h3>
-              <span className="eyebrow">Expense accounts only</span>
+              <h3>Saved budgets</h3>
+              <span className="eyebrow">All months</span>
             </div>
             <div className="card__body">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (accountId === "" || !limit) return;
-                  upsert.mutate({
-                    account_id: Number(accountId),
-                    year: now.getFullYear(),
-                    month: now.getMonth() + 1,
-                    limit_amount: limit,
-                  });
-                  setLimit("");
-                }}
-              >
-                <div className="form-row">
-                  <label className="field field--wide">
-                    <span className="eyebrow">Account</span>
-                    <select
-                      value={accountId}
-                      onChange={(e) => setAccountId(e.target.value ? Number(e.target.value) : "")}
-                    >
-                      <option value="">Select…</option>
-                      {accounts?.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.code} · {a.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="field">
-                    <span className="eyebrow">Monthly limit</span>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      value={limit}
-                      onChange={(e) => setLimit(e.target.value)}
-                      placeholder="0.00"
-                    />
-                  </label>
-                  <button className="btn btn--primary">Set</button>
-                </div>
-              </form>
-
-              {!!budgets?.length && (
-                <table className="ledger" style={{ marginTop: 12 }}>
+              {!budgets?.length ? (
+                <div className="empty">No budgets saved yet.</div>
+              ) : (
+                <table className="ledger">
                   <tbody>
                     {budgets.map((b) => (
                       <tr key={b.id}>
-                        <td>{accountName.get(b.account_id) ?? `Account ${b.account_id}`}</td>
+                        <td>
+                          <div>{accountName.get(b.account_id) ?? `Account ${b.account_id}`}</div>
+                          {b.description && <div className="entry-sub muted">{b.description}</div>}
+                        </td>
                         <td className="muted fig">
                           {b.year}-{String(b.month).padStart(2, "0")}
                         </td>
@@ -281,6 +265,7 @@ export function Budgets() {
                         <td className="num">
                           <button
                             className="btn btn--ghost btn--sm"
+                            aria-label={`Delete budget for ${accountName.get(b.account_id) ?? b.account_id}`}
                             onClick={() => remove.mutate(b.id)}
                           >
                             ×
@@ -294,6 +279,90 @@ export function Budgets() {
             </div>
           </section>
         </div>
+
+        <Modal
+          open={addOpen}
+          onClose={() => setAddOpen(false)}
+          title="Add a budget"
+          subtitle="Expense accounts only"
+        >
+          <form
+            className="modal-form"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (accountId === "" || !limit) return;
+              try {
+                await upsert.mutateAsync({
+                  account_id: Number(accountId),
+                  year: now.getFullYear(),
+                  month: now.getMonth() + 1,
+                  limit_amount: limit,
+                  description: description.trim() || null,
+                });
+                setAccountId("");
+                setLimit("");
+                setDescription("");
+                setAddOpen(false);
+              } catch {
+                /* surfaced below */
+              }
+            }}
+          >
+            <label className="field">
+              <span className="eyebrow">Account</span>
+              <select
+                value={accountId}
+                onChange={(e) => setAccountId(e.target.value ? Number(e.target.value) : "")}
+                required
+              >
+                <option value="">Select…</option>
+                {accounts?.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.code} · {a.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span className="eyebrow">Monthly limit</span>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                value={limit}
+                onChange={(e) => setLimit(e.target.value)}
+                placeholder="0.00"
+                required
+              />
+            </label>
+            <label className="field">
+              <div className="field__head">
+                <span className="eyebrow">Short description</span>
+                <span className="eyebrow fig">{description.length}/120</span>
+              </div>
+              <input
+                type="text"
+                maxLength={120}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Optional note, e.g. Weekly wet market & pantry"
+              />
+            </label>
+            {upsert.isError && <div className="empty empty--error">{String(upsert.error)}</div>}
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setAddOpen(false)}
+              >
+                Cancel
+              </button>
+              <button className="btn btn--primary" disabled={upsert.isPending}>
+                {upsert.isPending ? "Saving…" : "Set budget"}
+              </button>
+            </div>
+          </form>
+        </Modal>
 
         <section className="card">
           <div className="card__head">

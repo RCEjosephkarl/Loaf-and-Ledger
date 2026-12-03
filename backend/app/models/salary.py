@@ -13,8 +13,9 @@ from app.models.base import Base, JSONVariant, Money
 
 
 class PayPeriod(str, enum.Enum):
-    MONTHLY = "monthly"
+    WEEKLY = "weekly"
     FORTNIGHTLY = "fortnightly"
+    MONTHLY = "monthly"
     ANNUAL = "annual"
 
 

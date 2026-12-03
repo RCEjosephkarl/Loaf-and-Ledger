@@ -214,8 +214,9 @@ export function Salary() {
                   value={payPeriod}
                   onChange={(e) => setPayPeriod(e.target.value as PayPeriod)}
                 >
-                  <option value="monthly">Monthly</option>
+                  <option value="weekly">Weekly (every week)</option>
                   <option value="fortnightly">Fortnightly (every 2 weeks)</option>
+                  <option value="monthly">Monthly</option>
                   <option value="annual">Annual</option>
                 </select>
               </label>
@@ -315,7 +316,7 @@ export function Salary() {
               {!profiles?.length ? (
                 <div className="empty">No profiles saved yet.</div>
               ) : (
-                <table className="ledger">
+                <table className="ledger ledger--selectable">
                   <thead>
                     <tr>
                       <th>Profile</th>

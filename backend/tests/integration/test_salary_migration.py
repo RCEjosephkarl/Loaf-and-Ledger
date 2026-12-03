@@ -37,13 +37,21 @@ def test_salary_enum_migration_preserves_snapshots_and_guards_downgrade(tmp_path
         profile_id = profile.id
 
     command.upgrade(config, "head")
-    columns = {
-        column["name"]: column for column in inspect(db_engine).get_columns("salary_profiles")
-    }
+    insp = inspect(db_engine)
+    columns = {column["name"]: column for column in insp.get_columns("salary_profiles")}
     assert columns["pay_period"]["type"].length == 11
+    budget_columns = {column["name"]: column for column in insp.get_columns("budgets")}
+    assert "description" in budget_columns
+    assert budget_columns["description"]["type"].length == 120
     with Session(db_engine) as db:
         profile = db.get(SalaryProfile, profile_id)
         assert profile.breakdown == snapshot
+        profile.pay_period = PayPeriod.WEEKLY
+        db.commit()
+    with pytest.raises(RuntimeError, match="Remove weekly profiles"):
+        command.downgrade(config, "0002_fortnightly")
+    with Session(db_engine) as db:
+        profile = db.get(SalaryProfile, profile_id)
         profile.pay_period = PayPeriod.FORTNIGHTLY
         db.commit()
     with pytest.raises(RuntimeError, match="Remove fortnightly profiles"):

@@ -30,6 +30,7 @@ class AccountBalance:
     type: AccountType
     subtype: str | None
     is_active: bool
+    created_at: datetime
     debits: Decimal
     credits: Decimal
     balance: Decimal
@@ -93,6 +94,7 @@ def account_balances(
                 type=account.type,
                 subtype=account.subtype,
                 is_active=account.is_active,
+                created_at=account.created_at,
                 debits=money(period_debits),
                 credits=money(period_credits),
                 balance=signed_balance(account.type, debits, credits),

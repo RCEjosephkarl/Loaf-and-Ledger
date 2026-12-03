@@ -60,6 +60,8 @@ def upsert_budget(
     if account.type is not AccountType.EXPENSE:
         raise HTTPException(422, "Budgets apply to expense accounts only")
 
+    description = (payload.description or "").strip() or None
+
     existing = db.execute(
         select(Budget).where(
             Budget.user_id == user.id,
@@ -70,6 +72,7 @@ def upsert_budget(
     ).scalar_one_or_none()
     if existing is not None:
         existing.limit_amount = payload.limit_amount
+        existing.description = description
         db.commit()
         db.refresh(existing)
         return existing
@@ -80,6 +83,7 @@ def upsert_budget(
         year=payload.year,
         month=payload.month,
         limit_amount=payload.limit_amount,
+        description=description,
     )
     db.add(budget)
     db.commit()
@@ -113,11 +117,17 @@ def budget_status(
     # Single-user, small table — fetch-all + filter-in-Python is simpler and
     # more portable across SQLite/Postgres than a tuple_(year, month).in_(...).
     all_budgets = db.execute(select(Budget).where(Budget.user_id == user.id)).scalars().all()
-    rows = [b for b in all_budgets if (b.year, b.month) in months_set]
+    rows = sorted(
+        (b for b in all_budgets if (b.year, b.month) in months_set),
+        key=lambda b: (b.year, b.month),
+    )
 
     limits: dict[int, Decimal] = defaultdict(lambda: ZERO)
+    descriptions: dict[int, str | None] = {}
     for b in rows:
         limits[b.account_id] += Decimal(str(b.limit_amount))
+        if b.description:
+            descriptions[b.account_id] = b.description
 
     # One warehouse query covers every account in the window, replacing the old
     # per-category SELECT loop.
@@ -138,6 +148,7 @@ def budget_status(
                 account_id=account_id,
                 account_name=account.name if account else "Unknown",
                 account_code=account.code if account else "—",
+                description=descriptions.get(account_id),
                 year=resolved_anchor.year if scope is BudgetScope.MONTH else None,
                 month=resolved_anchor.month if scope is BudgetScope.MONTH else None,
                 scope=scope.value,

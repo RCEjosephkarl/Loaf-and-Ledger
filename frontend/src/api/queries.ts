@@ -358,6 +358,7 @@ export const useUpsertBudget = () => {
       year: number;
       month: number;
       limit_amount: string;
+      description?: string | null;
     }) => api.post<Budget>("/budgets", input),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["budgets"] }),
   });

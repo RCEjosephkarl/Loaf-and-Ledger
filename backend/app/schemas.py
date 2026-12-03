@@ -40,6 +40,7 @@ class AccountOut(BaseModel):
     is_system: bool
     is_active: bool
     opening_balance: Decimal
+    created_at: datetime
     archived_at: datetime | None
 
 
@@ -64,6 +65,7 @@ class AccountBalanceOut(BaseModel):
     type: AccountType
     subtype: str | None
     is_active: bool
+    created_at: datetime
     debits: Decimal
     credits: Decimal
     balance: Decimal
@@ -248,6 +250,7 @@ class BudgetCreate(BaseModel):
     year: int
     month: int = Field(ge=1, le=12)
     limit_amount: Decimal = Field(gt=0)
+    description: str | None = Field(default=None, max_length=120)
 
 
 class BudgetOut(BaseModel):
@@ -257,12 +260,14 @@ class BudgetOut(BaseModel):
     year: int
     month: int
     limit_amount: Decimal
+    description: str | None = None
 
 
 class BudgetStatus(BaseModel):
     account_id: int
     account_name: str
     account_code: str
+    description: str | None = None
     year: int | None = None  # populated for scope=month, else None
     month: int | None = None
     scope: str = "month"

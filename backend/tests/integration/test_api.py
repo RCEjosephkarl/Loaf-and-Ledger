@@ -19,12 +19,14 @@ class TestAccounts:
         assert {"1020", "4010", "5030", "6020"} <= codes
         assert all(a["type"] in
                    {"asset", "liability", "equity", "income", "expense"} for a in accounts)
+        assert all(a["created_at"] for a in accounts)
 
     def test_balances_include_a_type_rollup(self, seeded_client):
         body = seeded_client.get("/api/v1/accounts/balances").json()
         assert body["currency"] == "PHP"
         assert "asset" in body["totals_by_type"]
         assert Decimal(body["net_worth"]) != 0
+        assert all(a["created_at"] for a in body["accounts"])
 
     def test_create_and_archive(self, seeded_client):
         created = seeded_client.post(
@@ -232,6 +234,45 @@ class TestBudgets:
             json={"account_id": chart["1020"].id, "year": 2026, "month": 6, "limit_amount": "100"},
         )
         assert response.status_code == 422
+
+    def test_budget_description_roundtrip_and_limit(self, seeded_client, chart):
+        from datetime import date
+
+        today = date.today()
+        too_long = "x" * 121
+        rejected = seeded_client.post(
+            "/api/v1/budgets",
+            json={
+                "account_id": chart["5020"].id,
+                "year": today.year,
+                "month": today.month,
+                "limit_amount": "2500.00",
+                "description": too_long,
+            },
+        )
+        assert rejected.status_code == 422
+
+        desc = "Electricity & water monthly utility cap"
+        created = seeded_client.post(
+            "/api/v1/budgets",
+            json={
+                "account_id": chart["5020"].id,
+                "year": today.year,
+                "month": today.month,
+                "limit_amount": "2500.00",
+                "description": f"  {desc}  ",
+            },
+        )
+        assert created.status_code == 201
+        assert created.json()["description"] == desc
+
+        listed = seeded_client.get("/api/v1/budgets").json()
+        matched = next(b for b in listed if b["id"] == created.json()["id"])
+        assert matched["description"] == desc
+
+        statuses = seeded_client.get("/api/v1/budgets/status", params={"scope": "month"}).json()
+        status_row = next(s for s in statuses if s["account_id"] == chart["5020"].id)
+        assert status_row["description"] == desc
 
     def test_fund_override_roundtrip(self, seeded_client):
         default = seeded_client.get("/api/v1/budgets/fund", params={"scope": "month"}).json()

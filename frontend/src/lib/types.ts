@@ -1,7 +1,7 @@
 export type AccountType = "asset" | "liability" | "equity" | "income" | "expense";
 export type FlowClass = "inflow" | "outflow" | "balance";
 export type EntrySource = "manual" | "payslip" | "opening" | "transfer" | "import";
-export type PayPeriod = "monthly" | "fortnightly" | "annual";
+export type PayPeriod = "weekly" | "fortnightly" | "monthly" | "annual";
 export type BudgetScope = "month" | "3m" | "ytd" | "all";
 /** What the quick-entry form posts. The full journal grid posts lines directly. */
 export type EntryKind = "income" | "expense" | "transfer";
@@ -32,6 +32,7 @@ export interface Account {
   is_system: boolean;
   is_active: boolean;
   opening_balance: string;
+  created_at: string;
   archived_at: string | null;
 }
 
@@ -42,6 +43,7 @@ export interface AccountBalance {
   type: AccountType;
   subtype: string | null;
   is_active: boolean;
+  created_at: string;
   debits: string;
   credits: string;
   balance: string;
@@ -244,12 +246,14 @@ export interface Budget {
   year: number;
   month: number;
   limit_amount: string;
+  description: string | null;
 }
 
 export interface BudgetStatus {
   account_id: number;
   account_name: string;
   account_code: string;
+  description: string | null;
   year: number | null;
   month: number | null;
   scope: BudgetScope;

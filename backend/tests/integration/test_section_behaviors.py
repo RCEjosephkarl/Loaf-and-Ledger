@@ -118,7 +118,9 @@ def test_invalid_ranges_are_rejected(client, path):
     )
 
 
-@pytest.mark.parametrize("period,factor", [("monthly", 12), ("annual", 1), ("fortnightly", 26)])
+@pytest.mark.parametrize(
+    "period,factor", [("weekly", 52), ("monthly", 12), ("annual", 1), ("fortnightly", 26)]
+)
 def test_period_deductions_reconcile_after_rounding(period, factor):
     body = engine.compute(Decimal("15003"), pay_period=period, year=2025).to_dict()
     assert Decimal(body["gross_annual"]) == Decimal("15003") * factor
@@ -150,7 +152,7 @@ def test_fortnightly_activation_warehouse_and_posting(client, chart):
     )
     assert second_response.status_code == 201
     second = second_response.json()
-    assert second["breakdown"]["net_period"] == "13307.19"
+    assert second["breakdown"]["net_period"] == "13159.95"
     assert client.get("/api/v1/analytics/earnings").json()["profile_id"] == second["id"]
     assert client.post(f"/api/v1/salary/profiles/{first['id']}/activate").status_code == 200
     assert client.get("/api/v1/analytics/earnings").json()["profile_id"] == first["id"]
@@ -166,6 +168,32 @@ def test_fortnightly_activation_warehouse_and_posting(client, chart):
     )
     assert deposit["debit"] == second["breakdown"]["net_period"]
     assert client.post(path, json=payload).json()["created"] is False
+
+
+def test_weekly_profile_activation_and_posting(client, chart):
+    weekly_resp = client.post(
+        "/api/v1/salary/profiles",
+        json={
+            "label": "Weekly job",
+            "gross_amount": "8000",
+            "pay_period": "weekly",
+        },
+    )
+    assert weekly_resp.status_code == 201
+    weekly = weekly_resp.json()
+    assert weekly["pay_period"] == "weekly"
+    assert weekly["breakdown"]["pay_period"] == "weekly"
+    assert weekly["breakdown"]["gross_annual"] == "416000.00"
+    assert client.get("/api/v1/analytics/earnings").json()["profile_id"] == weekly["id"]
+    posted = client.post(
+        f"/api/v1/salary/profiles/{weekly['id']}/post",
+        json={"deposit_account_id": chart["1020"].id},
+    ).json()
+    assert posted["created"] is True
+    deposit = next(
+        line for line in posted["entry"]["lines"] if line["account_id"] == chart["1020"].id
+    )
+    assert deposit["debit"] == weekly["breakdown"]["net_period"]
 
 
 def test_pagination_complete_history_ties_archived_and_voided(client, db_session, chart, user_id):

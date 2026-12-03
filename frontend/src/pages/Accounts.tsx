@@ -5,9 +5,10 @@ import {
   useArchiveAccount,
   useCreateAccount,
 } from "@/api/queries";
+import { Modal } from "@/components/Modal";
 import { Money } from "@/components/Money";
 import { exportTrialBalanceUrl } from "@/lib/api";
-import { ACCOUNT_TYPE_LABEL, ACCOUNT_TYPE_ORDER, money } from "@/lib/format";
+import { ACCOUNT_TYPE_LABEL, ACCOUNT_TYPE_ORDER, money, shortDateWithYear } from "@/lib/format";
 import type { AccountBalance, AccountType } from "@/lib/types";
 import { PeriodFilter } from "@/components/PeriodFilter";
 import { rangeBounds, useSectionPeriod } from "@/store/filters";
@@ -45,6 +46,7 @@ function TypeGroup({ type, rows }: { type: AccountType; rows: AccountBalance[] }
             <tr>
               <th className="col-code">Code</th>
               <th>Account</th>
+              <th>Date listed</th>
               <th className="num">Period debits</th>
               <th className="num">Period credits</th>
               <th className="num">Closing balance</th>
@@ -56,6 +58,7 @@ function TypeGroup({ type, rows }: { type: AccountType; rows: AccountBalance[] }
               <tr key={r.account_id}>
                 <td className="fig col-code">{r.code}</td>
                 <td>{r.name}</td>
+                <td className="col-date muted">{shortDateWithYear(r.created_at)}</td>
                 <td className="num muted fig">{money(r.debits)}</td>
                 <td className="num muted fig">{money(r.credits)}</td>
                 <td className="num">
@@ -79,7 +82,7 @@ function TypeGroup({ type, rows }: { type: AccountType; rows: AccountBalance[] }
           </tbody>
           <tfoot>
             <tr className="total">
-              <td colSpan={4}>Total {ACCOUNT_TYPE_LABEL[type].toLowerCase()}</td>
+              <td colSpan={5}>Total {ACCOUNT_TYPE_LABEL[type].toLowerCase()}</td>
               <td className="num">
                 <Money value={total.toFixed(2)} sign={total >= 0 ? "credit" : "debit"} />
               </td>
@@ -92,7 +95,7 @@ function TypeGroup({ type, rows }: { type: AccountType; rows: AccountBalance[] }
   );
 }
 
-function NewAccountForm() {
+function NewAccountModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const create = useCreateAccount();
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -105,33 +108,46 @@ function NewAccountForm() {
       await create.mutateAsync({ code, name, type });
       setCode("");
       setName("");
+      setType("expense");
+      onClose();
     } catch {
       /* surfaced below */
     }
   };
 
   return (
-    <section className="card">
-      <div className="card__head">
-        <h3>
-          Add an account
-          <InfoNote label="About account codes">
-            <p>
-              The leading digit is the convention, not a rule the app enforces: assets 1xxx,
-              liabilities 2xxx, equity 3xxx, income 4xxx, spending 5xxx, statutory 6xxx.
-            </p>
-          </InfoNote>
-        </h3>
-      </div>
-      <div className="card__body">
-        <form className="form-row" onSubmit={submit}>
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Add an account"
+      titleExtra={
+        <InfoNote label="About account codes">
+          <p>
+            The leading digit is the convention, not a rule the app enforces: assets 1xxx,
+            liabilities 2xxx, equity 3xxx, income 4xxx, spending 5xxx, statutory 6xxx.
+          </p>
+        </InfoNote>
+      }
+    >
+      <form className="modal-form" onSubmit={submit}>
+        <div className="form-row">
           <label className="field field--code">
             <span className="eyebrow">Code</span>
-            <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="5200" />
+            <input
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="5200"
+              required
+            />
           </label>
-          <label className="field">
+          <label className="field field--wide">
             <span className="eyebrow">Name</span>
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Pet care" />
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Pet care"
+              required
+            />
           </label>
           <label className="field">
             <span className="eyebrow">Type</span>
@@ -143,18 +159,24 @@ function NewAccountForm() {
               ))}
             </select>
           </label>
+        </div>
+        {create.isError && <div className="empty empty--error">{String(create.error)}</div>}
+        <div className="modal-actions">
+          <button type="button" className="btn" onClick={onClose}>
+            Cancel
+          </button>
           <button className="btn btn--primary" disabled={create.isPending}>
             {create.isPending ? "Adding…" : "Add"}
           </button>
-        </form>
-        {create.isError && <div className="empty empty--error">{String(create.error)}</div>}
-      </div>
-    </section>
+        </div>
+      </form>
+    </Modal>
   );
 }
 
 export function Accounts() {
   const [timeRange, setTimeRange] = useSectionPeriod("accounts");
+  const [addOpen, setAddOpen] = useState(false);
   const bounds = rangeBounds(timeRange);
   const { data: balances, isLoading, isError, error } = useAccountBalances(bounds);
   const { data: accounts } = useAccounts();
@@ -174,7 +196,7 @@ export function Accounts() {
 
   return (
     <div>
-      <div className="page-head">
+      <div className="page-head page-head--split">
         <h1>
           Accounts
           <InfoNote label="About accounts" lead="Every pocket, named.">
@@ -185,9 +207,15 @@ export function Accounts() {
             </p>
           </InfoNote>
         </h1>
+        <button
+          type="button"
+          className="btn btn--primary"
+          onClick={() => setAddOpen(true)}
+        >
+          + Add an account
+        </button>
       </div>
 
-      <NewAccountForm />
       <PeriodFilter value={timeRange} onChange={setTimeRange} />
       {isLoading && <div className="empty">Reading the books…</div>}
       {isError && <div className="empty empty--error">{String(error)}</div>}
@@ -241,6 +269,8 @@ export function Accounts() {
           </div>
         </>
       )}
+
+      <NewAccountModal open={addOpen} onClose={() => setAddOpen(false)} />
     </div>
   );
 }

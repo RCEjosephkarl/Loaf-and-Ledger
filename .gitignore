@@ -6,7 +6,12 @@ venv/
 *.egg-info/
 .pytest_cache/
 .ruff_cache/
+
+
+#Databases
 *.db
+*.duckdb
+*.duckdb.wal
 *.sqlite3
 
 # Node / frontend

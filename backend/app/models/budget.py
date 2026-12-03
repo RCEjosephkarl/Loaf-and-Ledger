@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Date, DateTime, Enum, ForeignKey, Integer, UniqueConstraint
+from sqlalchemy import Date, DateTime, Enum, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, BudgetScope, Money
@@ -30,6 +30,7 @@ class Budget(Base):
     year: Mapped[int] = mapped_column(Integer)
     month: Mapped[int] = mapped_column(Integer)  # 1-12
     limit_amount: Mapped[Decimal] = mapped_column(Money)
+    description: Mapped[str | None] = mapped_column(String(120), nullable=True)
 
 
 class FundOverride(Base):

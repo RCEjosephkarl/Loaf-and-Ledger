@@ -6,7 +6,12 @@ from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
 CENTS = Decimal("0.01")
-PERIOD_FACTORS = {"annual": Decimal("1"), "monthly": Decimal("12"), "fortnightly": Decimal("26")}
+PERIOD_FACTORS = {
+    "annual": Decimal("1"),
+    "monthly": Decimal("12"),
+    "fortnightly": Decimal("26"),
+    "weekly": Decimal("52"),
+}
 
 
 def period_factor(pay_period: str) -> Decimal:

@@ -481,8 +481,9 @@ export function Settings() {
                       value={defaultPayPeriod}
                       onChange={(e) => setDefaultPayPeriod(e.target.value as PayPeriod)}
                     >
-                      <option value="monthly">Monthly (12/yr)</option>
+                      <option value="weekly">Weekly (52/yr)</option>
                       <option value="fortnightly">Fortnightly (26/yr)</option>
+                      <option value="monthly">Monthly (12/yr)</option>
                       <option value="annual">Annual (1/yr)</option>
                     </select>
                   </div>
@@ -728,7 +729,7 @@ export function Settings() {
                 <div className="card__body">
                   {dbLoading && <div className="empty">Inspecting databases…</div>}
                   {dbInfo && (
-                    <table className="ledger">
+                    <table className="ledger ledger--selectable">
                       <thead>
                         <tr>
                           <th>Store</th>

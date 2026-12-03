@@ -97,3 +97,38 @@ def test_to_dict_carries_both_period_and_annual_amounts():
 def test_zero_gross_has_a_zero_effective_rate():
     b = engine.compute(Decimal("0.01"), pay_period="annual", year=2025)
     assert b.effective_rate >= 0
+
+
+def test_ph_2025_contribution_schedules_and_caps():
+    # Low monthly (<= 1,500): SSS floor 5,000*5%=250, PH floor 10,000*2.5%=250, Pag-IBIG 1%=10
+    low = engine.compute(Decimal("1000"), pay_period="monthly", year=2025).to_dict()
+    low_items = {i["key"]: Decimal(i["amount_period"]) for i in low["items"]}
+    assert low_items["sss"] == Decimal("250.00")
+    assert low_items["philhealth"] == Decimal("250.00")
+    assert low_items["pagibig"] == Decimal("10.00")
+
+    # Mid monthly (20,000): SSS 5%=1,000, PH 2.5%=500, Pag-IBIG 2% capped at 10,000=200
+    mid = engine.compute(Decimal("20000"), pay_period="monthly", year=2025).to_dict()
+    mid_items = {i["key"]: Decimal(i["amount_period"]) for i in mid["items"]}
+    assert mid_items["sss"] == Decimal("1000.00")
+    assert mid_items["philhealth"] == Decimal("500.00")
+    assert mid_items["pagibig"] == Decimal("200.00")
+
+    # High monthly (150,000): SSS ceil 35,000*5%=1,750, PH ceil 100,000*2.5%=2,500, Pag-IBIG=200
+    high = engine.compute(Decimal("150000"), pay_period="monthly", year=2025).to_dict()
+    high_items = {i["key"]: Decimal(i["amount_period"]) for i in high["items"]}
+    assert high_items["sss"] == Decimal("1750.00")
+    assert high_items["philhealth"] == Decimal("2500.00")
+    assert high_items["pagibig"] == Decimal("200.00")
+
+
+@pytest.mark.parametrize("period,factor", [("weekly", 52), ("fortnightly", 26), ("monthly", 12)])
+def test_periodic_contributions_align_with_annual(period, factor):
+    gross_period = Decimal("6000") if period == "weekly" else Decimal("12000")
+    payload = engine.compute(gross_period, pay_period=period, year=2025).to_dict()
+    assert Decimal(payload["gross_annual"]) == gross_period * factor
+    for item in payload["items"]:
+        if item["kind"] in ("tax", "social"):
+            annual_from_period = Decimal(item["amount_period"]) * factor
+            max_diff = Decimal(factor) * Decimal("0.01")
+            assert abs(annual_from_period - Decimal(item["amount"])) <= max_diff
