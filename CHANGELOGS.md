@@ -4,6 +4,59 @@ All notable changes to Loaf & Ledger are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project aims to adhere to
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] — 2026-12-03
+
+A patch and functional update across Salary, Accounts, and Budgets: adds weekly payroll
+support, updated 2025 Philippine statutory contribution schedules, optional budget
+descriptions, account listing dates, and modal creation dialogs.
+
+### Added
+
+- **Weekly pay period (`PayPeriod.WEEKLY`, 52/year):** Added `weekly` pay-period support
+  across the salary tax engine (`PERIOD_FACTORS`), `SalaryProfile` model, `/salary/calculate`
+  and `/salary/profiles` endpoints, the Salary calculator selector, and Settings default
+  pay-period options.
+- **Optional budget descriptions & `% Spent` column:** Added an optional `description` field
+  (up to 120 characters, whitespace-trimmed) to `budgets`, `POST /api/v1/budgets`,
+  `GET /api/v1/budgets`, and `GET /api/v1/budgets/status`, surfaced beneath the account
+  name in **How each budget is tracking** and **Saved budgets** alongside a live `0/120`
+  character counter in the form and a dedicated **`% Spent`** numeric column.
+- **Account listing date (`created_at`):** Exposed `created_at` on `AccountOut` and
+  `AccountBalanceOut` (`GET /accounts` and `GET /accounts/balances`) and added a
+  **Date listed** column (`shortDateWithYear`) to the Accounts tables.
+- **Reusable `Modal` dialog (`Modal.tsx`):** Moved **Add an account** (opened from a split
+  page header on Accounts) and **Add a budget** (opened from the tracking card header on
+  Budgets) into accessible modal dialogs with `Escape` and backdrop dismissal, converting
+  the secondary Budgets card into a focused **Saved budgets** list.
+- **Migration `0003_weekly_and_budget_desc`:** Adds `'WEEKLY'` to the PostgreSQL
+  `payperiod` enum and the nullable `description` (`String(120)`) column on `budgets`,
+  with a downgrade guard refusing rollback while weekly profiles exist.
+- **Regression coverage:** Added unit and integration tests for 2025 PH contribution
+  schedules and caps, periodic-vs-annual alignment across weekly/fortnightly/monthly pay
+  periods, weekly profile creation/activation/payslip posting, budget description
+  roundtrip and max-length validation, account `created_at` fields, and `0003` migration
+  upgrade/downgrade behavior (**131 passing backend tests**, `ruff check .` clean, and
+  `tsc -b && vite build` clean).
+
+### Changed
+
+- **Updated 2025 PH mandatory contribution schedules (`app/tax/regions/ph.py`):** Evaluates
+  monthly schedules before annualizing (`× 12`) with updated 2025 parameters:
+  - **SSS:** Raised employee rate from 4.5% to **5%** and Monthly Salary Credit range from
+    ₱4,000–₱30,000 to **₱5,000–₱35,000/month** (₱250–₱1,750/month).
+  - **PhilHealth:** Evaluates the **2.5%** employee share against **₱10,000–₱100,000/month**
+    salary bounds before annualizing (₱250–₱2,500/month).
+  - **Pag-IBIG:** Applies **1%** for monthly gross ≤ ₱1,500 and **2%** above ₱1,500,
+    raising the monthly fund-salary ceiling from ₱5,000 to **₱10,000/month** (max
+    ₱200/month).
+- **Selectable table row styling & utilization bar layout:** Added `ledger--selectable`
+  hover/active row styling (`--accent-soft` highlight) on Salary profiles and Settings
+  database inspection tables, and moved percentage text out of `UtilizationBar` into the
+  **`% Spent`** column while retaining hover and ARIA percentage labels on the bar track.
+- **Frontend dependencies & repository hygiene:** Upgraded `react-router-dom` (`^6.28.0` →
+  `^7.18.7`), added `*.duckdb` and `*.duckdb.wal` to `.gitignore`, and removed tracked
+  DuckDB files from git.
+
 ## [0.3.0] — 2026-11-18
 
 A UI/UX, configurability, and correctness release: adds a collapsible navigation rail,
@@ -87,8 +140,7 @@ history.
   36 zero-balance built-in accounts and the existing user were retained; ledger entries,
   salary profiles, budgets, payees, and fund overrides were cleared. The warehouse was
   rebuilt and integrity checks passed. This records a local maintenance operation, not
-  an automatic startup reset. See [UI/UX testing](docs/UI_UX_TESTING.md) for the baseline,
-  backup location, recovery steps, and test checklist.
+  an automatic startup reset.
 
 ## [0.2.0] — 2026-09-09
 
@@ -269,6 +321,7 @@ as the inaugural cut.
   tax-filing advice.
 - Deployment target is a local, single-user, self-hosted instance (no multi-user auth).
 
+[0.3.1]: https://github.com/RCEjosephkarl/Loaf-and-Ledger/releases/tag/v0.3.1
 [0.3.0]: https://github.com/RCEjosephkarl/Loaf-and-Ledger/releases/tag/v0.3.0
 [0.2.0]: https://github.com/RCEjosephkarl/Loaf-and-Ledger/releases/tag/v0.2.0
 [0.1.0]: https://github.com/RCEjosephkarl/Loaf-and-Ledger/releases/tag/v0.1.0
